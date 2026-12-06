@@ -2,9 +2,10 @@ import requests
 from googleapiclient import discovery
 import google.auth
 import csv
+import os
 import requests
 
-users = csv.DictReader(open('/home/ajn6/thunder-ctf/core/levels/defender/audit/resources/devs.csv', newline=''))
+users = csv.DictReader(open(os.path.join(os.path.dirname(__file__), 'resources', 'devs.csv'), newline=''))
 credentials, project_id = google.auth.default()
 service = discovery.build('compute', 'v1', credentials=credentials)
 response = service.instances().list(project=project_id, zone='us-west1-b').execute()

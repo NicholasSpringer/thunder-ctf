@@ -51,25 +51,6 @@ resource "google_project_iam_member" "a6_logging_viewer" {
   member  = "serviceAccount:${google_service_account.a6_access.email}"
 }
 
-# ───── Container Declaration ─────
-resource "local_file" "container_declaration" {
-  filename = "${path.module}/gce-container-declaration.yaml"
-  content = <<EOT
-apiVersion: v1
-kind: Pod
-metadata:
-  name: a6
-spec:
-  containers:
-    - name: a6
-      image: docker.io/wuchangfeng/thunder-ctf-a6:latest
-      imagePullPolicy: Always
-      ports:
-        - containerPort: 80
-          hostPort: 80
-EOT
-}
-
 # ───── VM ─────
 resource "google_compute_instance" "container_vm" {
   name         = "a6-container-vm"
@@ -83,8 +64,20 @@ resource "google_compute_instance" "container_vm" {
     }
   }
 
+  # The COS container startup agent (gce-container-declaration) is deprecated,
+  # so start the container with Docker from a startup script. Host networking
+  # matches the old agent and lets the app reach metadata.google.internal.
   metadata = {
-    gce-container-declaration = local_file.container_declaration.content
+    startup-script = <<-EOT
+      #!/bin/bash
+      until docker info >/dev/null 2>&1; do sleep 2; done
+      docker rm -f a6 2>/dev/null
+      until docker run -d --name a6 --restart=always --network host \
+        docker.io/wuchangfeng/thunder-ctf-a6:latest; do
+        docker rm -f a6 2>/dev/null
+        sleep 5
+      done
+    EOT
   }
 
   network_interface {
@@ -136,7 +129,6 @@ resource "null_resource" "cleanup" {
       rm -rf ${path.module}/function
       rm -rf ${path.module}/generated
       rm -f ${path.module}/function.zip
-      rm -f ${path.module}/gce-container-declaration.yaml
       echo "[INFO] Cleanup complete."
 EOT
   }

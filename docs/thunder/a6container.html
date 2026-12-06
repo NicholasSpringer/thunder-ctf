@@ -83,29 +83,25 @@
     <li>
       <span>Hint 4</span>
       <p>The home page of the webapp doesn't have any useful information.</p>
-      <p>However, notice from the instance metadata displayed from running "instances describe" that the webapp is running from a container on the instance:</p>
+      <p>However, notice from the instance metadata displayed from running "instances describe" that the instance's startup script runs the webapp from a container:</p>
       <pre>metadata:
   fingerprint: oHb5ZeEOk3Y=
   items:
-  - key: gce-container-declaration
+  - key: startup-script
     value: |
-      apiVersion: v1
-      kind: Pod
-      metadata:
-        name: a6
-      spec:
-        containers:
-          - name: a6
-            image: docker.io/[DOCKER_ACCOUNT]/[REPOSITORY_NAME]:[TAG]
-            imagePullPolicy: Always
-            ports:
-              - containerPort: 80
-                hostPort: 80</pre>
+      #!/bin/bash
+      until docker info >/dev/null 2>&1; do sleep 2; done
+      docker rm -f a6 2>/dev/null
+      until docker run -d --name a6 --restart=always --network host \
+        docker.io/[DOCKER_ACCOUNT]/[REPOSITORY_NAME]:[TAG]; do
+        docker rm -f a6 2>/dev/null
+        sleep 5
+      done</pre>
     </li>
     
     <li>
       <span>Hint 5</span>
-      <p>The container image specified in the manifest is publicly available on Docker Hub. See if there's anything you can find on the container image.</p>
+      <p>The container image specified in the startup script is publicly available on Docker Hub. See if there's anything you can find on the container image.</p>
       <pre>image: docker.io/[DOCKER_ACCOUNT]/[REPOSITORY_NAME]:[TAG]</pre>
     </li>
     
